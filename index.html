@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Postfix++ Calculator Reshika Midterm Project</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+
+  <body>
+    <div class="page">
+
+      <section class="calculator">
+
+        <div class="top-text">
+          <p>ADS2 Midterm Project</p>
+          <h1>Postfix++ Calculator</h1>
+        </div>
+
+        <div class="screen">
+          <textarea id="input" placeholder=" Enter Expression "></textarea>
+        </div>
+
+        <div class="keypad">
+          <button onclick="clearInput()">C</button>
+          <button onclick="addToken('A')">A</button>
+          <button onclick="addToken('B')">B</button>
+          <button class="operator" onclick="addToken('/')">÷</button>
+
+          <button onclick="addToken('7')">7</button>
+          <button onclick="addToken('8')">8</button>
+          <button onclick="addToken('9')">9</button>
+          <button class="operator" onclick="addToken('*')">×</button>
+
+          <button onclick="addToken('4')">4</button>
+          <button onclick="addToken('5')">5</button>
+          <button onclick="addToken('6')">6</button>
+          <button class="operator" onclick="addToken('-')">−</button>
+
+          <button onclick="addToken('1')">1</button>
+          <button onclick="addToken('2')">2</button>
+          <button onclick="addToken('3')">3</button>
+          <button class="operator" onclick="addToken('+')">+</button>
+
+          <button onclick="addToken('0')">0</button>
+          <button onclick="addToken('=')">=</button>
+          <button onclick="deleteLast()">⌫</button>
+          <button class="run" onclick="displayInput()">RUN</button>
+        </div>
+
+      </section>
+
+
+<section class="side-panel">
+
+  <div class="mini-card">
+    <h2>Output Stack</h2>
+    <textarea id="output" readonly></textarea>
+  </div>
+
+  <div class="mini-card history-small">
+    <div class="history-head">
+      <h2>History</h2>
+      <button onclick="clearAll()">Clear</button>
+    </div>
+    <textarea id="historyOutput" readonly></textarea>
+  </div>
+
+  <div class="mini-card">
+    <h2>Symbol Table</h2>
+    <textarea id="symbolTableOutput" readonly></textarea>
+  </div>
+
+  <div class="mini-card">
+    <h2>Execution Trace</h2>
+    <textarea id="traceOutput" readonly></textarea>
+  </div>
+
+  <div class="mini-card stack-large">
+    <h2>Live Stack Visualiser</h2>
+    <p class="stack-label">Top of stack is shown first</p>
+    <div id="stackVisual" class="stack-visual"></div>
+  </div>
+
+</section>
+
+    </div>
+
+    <script src="sketch.js"></script>
+  </body>
+</html>
