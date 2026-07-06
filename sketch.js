@@ -1,297 +1,358 @@
-let symbolTable = {};
-let historyList = [];
-let animationSpeed = 600;
-let operationPause = 400;
+let PCSymbolTable = {};
+let PCHistoryList = [];
+let PCAnimationSpeed = 600;
+let PCOperationPause = 400;
 
-async function displayInput() {
-  let input = document.getElementById("input").value;
+// Store values between runs so earlier assignments don't disappear.
 
-  if (input.trim() === "") {
+// Main input runner that handles the whole expression flow.
+async function PCDisplayInput() {
+  let PCInput = document.getElementById("input").value;
+
+  // Don't run empty input because it would just spam an error.
+  if (PCInput.trim() === "") {
     alert("Please enter a valid expression");
     return;
   }
 
-  let lines = input
+  // Split one line at a time so the trace stays easy to follow.
+  let PCLines = PCInput
     .split("\n")
-    .map(line => line.trim())
-    .filter(line => line !== "");
+    .map(PCLine => PCLine.trim())
+    .filter(PCLine => PCLine !== "");
 
-  let allOutputs = [];
-  let traceList = [];
+  let PCAllOutputs = [];
 
-  for (let line of lines) {
-    let tokens = tokenizeInput(line);
-    let finalStack = await animateExpression(tokens, traceList);
+  // Run each line separately
+  for (let PCLine of PCLines) {
+    let PCTraceList = [];
+    let PCTokens = PCTokenizeInput(PCLine);
+    let PCFinalStack = await PCAnimateExpression(PCTokens, PCTraceList);
 
-    allOutputs.push(JSON.stringify([...finalStack].reverse()));
-    historyList.push("> " + line + "\n" + JSON.stringify([...finalStack].reverse()));
+    // Save the final stack output because this is what shows in the answer box.
+    PCAllOutputs.push(JSON.stringify([...PCFinalStack].reverse()));
+    // Keep a full history entry so we can check what was typed.
+    PCHistoryList.push("> " + PCLine + "\n" + JSON.stringify([...PCFinalStack].reverse()));
 
-    document.getElementById("output").value = allOutputs.join("\n");
-    displayHistory();
+    document.getElementById("output").value = PCAllOutputs.join("\n");
+    PCDisplayHistory();
   }
 
-  displaySymbolTable();
+  // Refresh table after the run so assignments show up straight away.
+  PCDisplaySymbolTable();
 }
 
-function tokenizeInput(input) {
-  return input.trim().split(/\s+/);
+// Split by spaces for postfix tokens because each bit needs to be separate.
+function PCTokenizeInput(PCInput) {
+  return PCInput.trim().split(/\s+/);
 }
 
-function isVariable(token) {
-  return /^[A-Z]$/.test(token);
+// Variables are just A-Z and that keeps checking simple.
+function PCIsVariable(PCToken) {
+  return /^[A-Z]$/.test(PCToken);
 }
 
-function getValue(item) {
-  if (typeof item === "number") {
-    return item;
+// Get the real value from a stack item, with numbers staying as they are.
+function PCGetValue(PCItem) {
+  if (typeof PCItem === "number") {
+    return PCItem;
   }
 
-  if (isVariable(item)) {
-    if (symbolTable[item] === undefined) {
-      return "Error: Undefined variable " + item;
+  if (PCIsVariable(PCItem)) {
+    if (PCSymbolTable[PCItem] === undefined) {
+      return "Error: Undefined variable " + PCItem;
     }
 
-    return symbolTable[item];
+    return PCSymbolTable[PCItem];
   }
 
-  return "Error: Invalid value " + item;
+  return "Error: Invalid value " + PCItem;
 }
 
-async function animateExpression(tokens, traceList) {
-  let stack = [];
+// Main postfix evaluation loop where the stack logic happens.
+async function PCAnimateExpression(PCTokens, PCTraceList) {
+  let PCStack = [];
+  let PCHadAssignment = false;
 
-  for (let token of tokens) {
+  for (let PCToken of PCTokens) {
 
-    if (!isNaN(token)) {
-      stack.push(Number(token));
-      traceList.push("Read " + token + " → PUSH number");
-      updateTrace(traceList);
-      displayStackVisual(stack, "push");
-      await sleep(animationSpeed);
+    // Numbers go straight on the stack with no extra work.
+    if (!isNaN(PCToken)) {
+      PCStack.push(Number(PCToken));
+      PCTraceList.push("Read " + PCToken + " → PUSH number");
+      PCUpdateTrace(PCTraceList);
+      PCDisplayStackVisual(PCStack, "push");
+      await PCSleep(PCAnimationSpeed);
     }
 
-    else if (isVariable(token)) {
-      stack.push(token);
-      traceList.push("Read " + token + " → PUSH variable");
-      updateTrace(traceList);
-      displayStackVisual(stack, "push");
-      await sleep(animationSpeed);
+    // Variables stay as labels for now and get resolved later.
+    else if (PCIsVariable(PCToken)) {
+      PCStack.push(PCToken);
+      PCTraceList.push("Read " + PCToken + " → PUSH variable");
+      PCUpdateTrace(PCTraceList);
+      PCDisplayStackVisual(PCStack, "push");
+      await PCSleep(PCAnimationSpeed);
     }
 
-    else if (token === "=") {
-      if (stack.length < 2) {
-        return showError("Error: Invalid assignment", traceList);
+    // Assignment needs value first then variable, same as postfix order.
+    else if (PCToken === "=") {
+      // Need both parts before assign or there's nothing to save.
+      if (PCStack.length < 2) {
+        return PCShowError("Error: Invalid assignment", PCTraceList);
       }
 
-      displayStackVisual(stack, "pop");
-      await sleep(300);
-      let valueToken = stack.pop();
+      // Pop value first because that's the last thing typed.
+      PCDisplayStackVisual(PCStack, "pop");
+      await PCSleep(300);
+      let PCValueToken = PCStack.pop();
 
-      displayStackVisual(stack);
-      await sleep(250);
+      // Then pop variable name, which should be the left side.
+      PCDisplayStackVisual(PCStack);
+      await PCSleep(250);
 
-      displayStackVisual(stack, "pop");
-      await sleep(300);
-      let variableName = stack.pop();
+      PCDisplayStackVisual(PCStack, "pop");
+      await PCSleep(300);
+      let PCVariableName = PCStack.pop();
 
-      if (!isVariable(variableName)) {
-        return showError("Error: Left side must be variable A-Z", traceList);
+      // Left side has to be A-Z because that's our only variable format.
+      if (!PCIsVariable(PCVariableName)) {
+        return PCShowError("Error: Left side must be variable A-Z", PCTraceList);
       }
 
-      let value = getValue(valueToken);
+      // Resolve the value before saving because it could be a number or variable.
+      let PCValue = PCGetValue(PCValueToken);
 
-      if (typeof value === "string" && value.startsWith("Error")) {
-        return showError(value, traceList);
+      if (typeof PCValue === "string" && PCValue.startsWith("Error")) {
+        return PCShowError(PCValue, PCTraceList);
       }
 
-      symbolTable[variableName] = value;
+      // Save into the symbol table so later lines can use it.
+      PCSymbolTable[PCVariableName] = PCValue;
+      PCHadAssignment = true;
 
-      traceList.push("Read = → ASSIGN " + variableName + " = " + value);
-      updateTrace(traceList);
-      displaySymbolTable();
+      // Show the assignment in trace so each step is easy to check.
+      PCTraceList.push("Read = → ASSIGN " + PCVariableName + " = " + PCValue);
+      PCUpdateTrace(PCTraceList);
+      PCDisplaySymbolTable();
 
-      displayStackVisual(stack);
-      await sleep(animationSpeed);
+      PCDisplayStackVisual(PCStack);
+      await PCSleep(PCAnimationSpeed);
     }
 
-else if (token === "+" || token === "-" || token === "*" || token === "/") {
-  if (stack.length < 2) {
-    return showError("Error: Not enough numbers", traceList);
-  }
+    // Operators always use two stack values, so check stack size first.
+    else if (PCToken === "+" || PCToken === "-" || PCToken === "*" || PCToken === "/") {
+      // Need left and right operands because less than that can't calculate.
+      if (PCStack.length < 2) {
+        return PCShowError("Error: Not enough numbers", PCTraceList);
+      }
 
-  traceList.push(
-    "Before " + token + " → stack has TOP " +
-    stack[stack.length - 1] + " and below it " + stack[stack.length - 2]
-  );
-  updateTrace(traceList);
-  displayStackVisual(stack, "hold");
-  await sleep(operationPause);
+      // Show what we are about to use so trace matches animation.
+      PCTraceList.push(
+        "Before " + PCToken + " → stack has TOP " +
+        PCStack[PCStack.length - 1] + " and below it " + PCStack[PCStack.length - 2]
+      );
+      PCUpdateTrace(PCTraceList);
+      PCDisplayStackVisual(PCStack, "hold");
+      await PCSleep(PCOperationPause);
 
-  displayStackVisual(stack, "pop");
-  await sleep(animationSpeed);
-  let bToken = stack.pop();
+      PCDisplayStackVisual(PCStack, "pop");
+      await PCSleep(PCAnimationSpeed);
+      let PCBToken = PCStack.pop();
 
-  displayStackVisual(stack);
-  await sleep(animationSpeed);
+      PCDisplayStackVisual(PCStack);
+      await PCSleep(PCAnimationSpeed);
 
-  displayStackVisual(stack, "pop");
-  await sleep(animationSpeed);
-  let aToken = stack.pop();
+      PCDisplayStackVisual(PCStack, "pop");
+      await PCSleep(PCAnimationSpeed);
+      let PCAToken = PCStack.pop();
 
-  let b = getValue(bToken);
-  let a = getValue(aToken);
+      // Convert labels into real numbers or the maths won't work.
+      let PCRightOperand = PCGetValue(PCBToken);
+      let PCLeftOperand = PCGetValue(PCAToken);
 
-  if (typeof a === "string" && a.startsWith("Error")) {
-    return showError(a, traceList);
-  }
+      if (typeof PCLeftOperand === "string" && PCLeftOperand.startsWith("Error")) {
+        return PCShowError(PCLeftOperand, PCTraceList);
+      }
 
-  if (typeof b === "string" && b.startsWith("Error")) {
-    return showError(b, traceList);
-  }
+      if (typeof PCRightOperand === "string" && PCRightOperand.startsWith("Error")) {
+        return PCShowError(PCRightOperand, PCTraceList);
+      }
 
-  let result;
+      let PCResult;
 
-  if (token === "+") {
-    result = a + b;
-  } 
-  else if (token === "-") {
-    result = a - b;
-  } 
-  else if (token === "*") {
-    result = a * b;
-  } 
-  else if (token === "/") {
-    if (b === 0) {
-      return showError("Error: Cannot divide by zero", traceList);
+      // Work out the final answer with a separate case per operator.
+      if (PCToken === "+") {
+        PCResult = PCLeftOperand + PCRightOperand;
+      } 
+      else if (PCToken === "-") {
+        PCResult = PCLeftOperand - PCRightOperand;
+      } 
+      else if (PCToken === "*") {
+        PCResult = PCLeftOperand * PCRightOperand;
+      } 
+      else if (PCToken === "/") {
+        if (PCRightOperand === 0) {
+          return PCShowError("Error: Cannot divide by zero", PCTraceList);
+        }
+
+        PCResult = PCLeftOperand / PCRightOperand;
+      }
+
+      // Put the answer back on stack so postfix evaluation can continue.
+      PCStack.push(PCResult);
+
+      // Record the full calculation for the trace box and debugging.
+      PCTraceList.push(
+        "Read " + PCToken +
+        " → POP " + PCRightOperand +
+        ", POP " + PCLeftOperand +
+        " → calculate " + PCLeftOperand + " " + PCToken + " " + PCRightOperand +
+        " = " + PCResult +
+        " → PUSH " + PCResult
+      );
+
+      PCUpdateTrace(PCTraceList);
+
+      PCDisplayStackVisual(PCStack, "push", [PCRightOperand, PCLeftOperand], PCLeftOperand + " " + PCToken + " " + PCRightOperand);
+      await PCSleep(PCOperationPause);
     }
-
-    result = a / b;
-  }
-
-  stack.push(result);
-
-  traceList.push(
-    "Read " + token +
-    " → POP " + b +
-    ", POP " + a +
-    " → calculate " + a + " " + token + " " + b +
-    " = " + result +
-    " → PUSH " + result
-  );
-
-  updateTrace(traceList);
-
-  displayStackVisual(stack, "push", [b, a], a + " " + token + " " + b);
-  await sleep(operationPause);
-}
 
     else {
-      return showError("Error: Invalid token " + token, traceList);
+      return PCShowError("Error: Invalid token " + PCToken, PCTraceList);
     }
   }
 
-  return stack;
+  // Assignment-only lines are valid with an empty stack.
+  if (PCStack.length === 0 && PCHadAssignment) {
+    return [];
+  }
+
+  // A valid postfix expression should end with one final value.
+  if (PCStack.length !== 1) {
+    return PCShowError("Error: Invalid postfix expression", PCTraceList);
+  }
+
+  // Resolve final variable token before returning the result.
+  let PCFinalValue = PCGetValue(PCStack[0]);
+
+  if (typeof PCFinalValue === "string" && PCFinalValue.startsWith("Error")) {
+    return PCShowError(PCFinalValue, PCTraceList);
+  }
+
+  return [PCFinalValue];
 }
 
-function displayStackVisual(stack, action, usedOperands = [], calculationText = "") {
-  let visualBox = document.getElementById("stackVisual");
-  visualBox.innerHTML = "";
+// Draw stack from top to bottom with newest item at the top.
+function PCDisplayStackVisual(PCStack, PCAction, PCUsedOperands = [], PCCalculationText = "") {
+  let PCVisualBox = document.getElementById("stackVisual");
+  PCVisualBox.innerHTML = "";
 
-  if (stack.length === 0 && usedOperands.length === 0) {
-    visualBox.innerHTML = "<p class='empty-stack'>Stack is empty</p>";
+  // Empty stack gets a simple message so the box doesn't look blank.
+  if (PCStack.length === 0 && PCUsedOperands.length === 0) {
+    PCVisualBox.innerHTML = "<p class='empty-stack'>Stack is empty</p>";
     return;
   }
 
-  if (stack.length > 0) {
-    let displayStack = [...stack].reverse();
+  // Reverse stack so TOP is shown first because it reads better.
+  if (PCStack.length > 0) {
+    let PCDisplayStack = [...PCStack].reverse();
 
-    for (let i = 0; i < displayStack.length; i++) {
-      let block = document.createElement("div");
+    for (let PCIndex = 0; PCIndex < PCDisplayStack.length; PCIndex++) {
+      let PCBlock = document.createElement("div");
 
-      block.className = "stack-block";
+      PCBlock.className = "stack-block";
 
-      if (i === 0) {
-        block.classList.add("stack-top");
+      // Highlight the newest top item so pushes and pops stand out.
+      if (PCIndex === 0) {
+        PCBlock.classList.add("stack-top");
 
-        if (action === "push") {
-          block.classList.add("stack-new");
+        if (PCAction === "push") {
+          PCBlock.classList.add("stack-new");
         }
 
-        if (action === "pop") {
-          block.classList.add("stack-pop");
+        if (PCAction === "pop") {
+          PCBlock.classList.add("stack-pop");
         }
 
-        block.innerText = "TOP\n" + displayStack[i];
+        PCBlock.innerText = "TOP\n" + PCDisplayStack[PCIndex];
       } else {
-        block.innerText = displayStack[i];
+        PCBlock.innerText = PCDisplayStack[PCIndex];
       }
 
-      visualBox.appendChild(block);
+      PCVisualBox.appendChild(PCBlock);
     }
   }
 
-  if (usedOperands.length > 0) {
-    let usedBox = document.createElement("div");
-    usedBox.className = "used-operands";
+  if (PCUsedOperands.length > 0) {
+    let PCUsedBox = document.createElement("div");
+    PCUsedBox.className = "used-operands";
 
-    let title = document.createElement("p");
-    title.className = "used-title";
-    title.innerText = "Used / Popped: " + calculationText;
+    let PCUsedTitle = document.createElement("p");
+    PCUsedTitle.className = "used-title";
+    PCUsedTitle.innerText = "Used / Popped: " + PCCalculationText;
 
-    usedBox.appendChild(title);
+    PCUsedBox.appendChild(PCUsedTitle);
 
-    for (let value of usedOperands) {
-      let usedBlock = document.createElement("div");
+    // Show popped values as small chips so layout stays compact.
+    for (let PCValue of PCUsedOperands) {
+      let PCUsedBlock = document.createElement("div");
 
-      // IMPORTANT FIX:
-      // Use small chip style instead of big stack-block style
-      usedBlock.className = "used-chip";
-      usedBlock.innerText = value;
+      // Small chip is easier to read here because big blocks looked messy.
+      PCUsedBlock.className = "used-chip";
+      PCUsedBlock.innerText = PCValue;
 
-      usedBox.appendChild(usedBlock);
+      PCUsedBox.appendChild(PCUsedBlock);
     }
 
-    visualBox.appendChild(usedBox);
-  }
-}
-function updateTrace(traceList) {
-  let traceBox = document.getElementById("traceOutput");
-
-  if (traceBox) {
-    traceBox.value = traceList.join("\n");
-    traceBox.scrollTop = traceBox.scrollHeight;
+    PCVisualBox.appendChild(PCUsedBox);
   }
 }
 
-function showError(message, traceList) {
-  traceList.push(message);
-  updateTrace(traceList);
-  return [message];
+// Keep trace box scrolled to bottom so the latest step stays visible.
+function PCUpdateTrace(PCTraceList) {
+  let PCTraceBox = document.getElementById("traceOutput");
+
+  if (PCTraceBox) {
+    PCTraceBox.value = PCTraceList.join("\n");
+    PCTraceBox.scrollTop = PCTraceBox.scrollHeight;
+  }
 }
 
-function displaySymbolTable() {
-  let tableText = "";
+// Push errors into trace too so they don't get lost.
+function PCShowError(PCMessage, PCTraceList) {
+  PCTraceList.push(PCMessage);
+  PCUpdateTrace(PCTraceList);
+  return [PCMessage];
+}
 
-  for (let variable in symbolTable) {
-    tableText += variable + " = " + symbolTable[variable] + "\n";
+// Rebuild symbol table text by printing saved variables again.
+function PCDisplaySymbolTable() {
+  let PCTableText = "";
+
+  // Print each saved variable and keep one line per entry.
+  for (let PCVariable in PCSymbolTable) {
+    PCTableText += PCVariable + " = " + PCSymbolTable[PCVariable] + "\n";
   }
 
-  document.getElementById("symbolTableOutput").value = tableText;
+  document.getElementById("symbolTableOutput").value = PCTableText;
 }
 
-function displayHistory() {
-  let historyText = "";
+// History keeps each full run so it's easy to look back.
+function PCDisplayHistory() {
+  let PCHistoryText = "";
 
-  for (let item of historyList) {
-    historyText += item + "\n\n";
+  // Add a blank line between runs so entries don't blend together.
+  for (let PCItem of PCHistoryList) {
+    PCHistoryText += PCItem + "\n\n";
   }
 
-  document.getElementById("historyOutput").value = historyText;
+  document.getElementById("historyOutput").value = PCHistoryText;
 }
 
-function clearAll() {
-  symbolTable = {};
-  historyList = [];
+// Clear everything back to empty and reset whole calculator state.
+function PCClearAll() {
+  PCSymbolTable = {};
+  PCHistoryList = [];
 
   document.getElementById("input").value = "";
   document.getElementById("output").value = "";
@@ -305,36 +366,43 @@ function clearAll() {
   document.getElementById("stackVisual").innerHTML = "";
 }
 
-function clearInput() {
+// Clear just the input area while other panels stay as they are.
+function PCClearInput() {
   document.getElementById("input").value = "";
 
-  let visualBox = document.getElementById("stackVisual");
-  visualBox.innerHTML = "<p class='empty-stack'>Stack cleared</p>";
+  // Show stack reset message so user gets feedback straight away.
+  let PCVisualBox = document.getElementById("stackVisual");
+  PCVisualBox.innerHTML = "<p class='empty-stack'>Stack cleared</p>";
 }
 
-function addToken(token) {
-  let inputBox = document.getElementById("input");
+// Add token with spaces around it to keep postfix format.
+function PCAddToken(PCToken) {
+  let PCInputBox = document.getElementById("input");
 
-  if (inputBox.value.trim() === "") {
-    inputBox.value = token;
+  if (PCInputBox.value.trim() === "") {
+    PCInputBox.value = PCToken;
   } else {
-    inputBox.value += " " + token;
+    PCInputBox.value += " " + PCToken;
   }
 }
 
-function deleteLast() {
-  let inputBox = document.getElementById("input");
+// Remove the last typed token, handy when input gets messed up.
+function PCDeleteLast() {
+  let PCInputBox = document.getElementById("input");
 
-  if (inputBox.value.trim() === "") {
+  // Nothing to delete so we can stop here.
+  if (PCInputBox.value.trim() === "") {
     return;
   }
 
-  let tokens = inputBox.value.trim().split(/\s+/);
-  tokens.pop();
+  // Split token list first, then drop the last part.
+  let PCTokens = PCInputBox.value.trim().split(/\s+/);
+  PCTokens.pop();
 
-  inputBox.value = tokens.join(" ");
+  PCInputBox.value = PCTokens.join(" ");
 }
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
+// Tiny pause so animation shows, otherwise it looks too fast.
+function PCSleep(PCMilliseconds) {
+  return new Promise(PCResolve => setTimeout(PCResolve, PCMilliseconds));
 }
