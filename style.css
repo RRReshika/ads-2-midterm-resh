@@ -237,6 +237,10 @@ body {
   text-align: center;
 }
 
+.hidden {
+  display: none;
+}
+
 @keyframes pushDrop {
   from {
     transform: translateY(-40px);
@@ -455,4 +459,78 @@ body {
   margin: 6px 0;
   font-family: "Courier New", monospace;
   box-shadow: inset 3px 3px 0 #0d1f29;
+}
+
+.mode-toggle {
+  display: block;
+  margin: 15px 0;
+  font-weight: bold;
+}
+
+.scientific-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 15px;
+}
+
+.scientific-panel button {
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.hidden {
+  display: none;
+}
+
+.hidden {
+  display: none !important;
+}
+.pc-scientific-panel {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-top: 18px;
+  padding: 0;
+}
+
+.pc-scientific-panel button {
+  appearance: none;
+  -webkit-appearance: none;
+
+  height: 75px;
+  background-color: #73d8e8;
+  color: white;
+
+  border: 6px solid #2d1748;
+  border-radius: 0;
+
+  font-family: "Courier New", monospace;
+  font-size: 28px;
+  font-weight: bold;
+
+  text-shadow: 3px 3px 0 #6b3b85;
+
+  box-shadow:
+    inset 6px 0 0 #b7f3ff,
+    inset 0 6px 0 #b7f3ff,
+    0 8px 0 #8b3f7a;
+
+  cursor: pointer;
+}
+
+.pc-scientific-panel button:hover {
+  transform: translateY(2px);
+  box-shadow:
+    inset 6px 0 0 #b7f3ff,
+    inset 0 6px 0 #b7f3ff,
+    0 5px 0 #8b3f7a;
+}
+
+.pc-scientific-panel button:active {
+  transform: translateY(6px);
+  box-shadow:
+    inset 6px 0 0 #b7f3ff,
+    inset 0 6px 0 #b7f3ff,
+    0 2px 0 #8b3f7a;
 }

@@ -2,6 +2,7 @@ let PCSymbolTable = {};
 let PCHistoryList = [];
 let PCAnimationSpeed = 600;
 let PCOperationPause = 400;
+let PCErrorHint = "Please refer to the How to Use instructions.";
 
 // Store values between runs so earlier assignments don't disappear.
 
@@ -9,13 +10,11 @@ let PCOperationPause = 400;
 async function PCDisplayInput() {
   let PCInput = document.getElementById("input").value;
 
-  // Don't run empty input because it would just spam an error.
   if (PCInput.trim() === "") {
-    alert("Please enter a valid expression");
+    document.getElementById("output").value = PCFormatError("Please enter a valid expression");
     return;
   }
 
-  // Split one line at a time so the trace stays easy to follow.
   let PCLines = PCInput
     .split("\n")
     .map(PCLine => PCLine.trim())
@@ -23,28 +22,39 @@ async function PCDisplayInput() {
 
   let PCAllOutputs = [];
 
-  // Run each line separately
   for (let PCLine of PCLines) {
     let PCTraceList = [];
     let PCTokens = PCTokenizeInput(PCLine);
     let PCFinalStack = await PCAnimateExpression(PCTokens, PCTraceList);
 
-    // Save the final stack output because this is what shows in the answer box.
-    PCAllOutputs.push(JSON.stringify([...PCFinalStack].reverse()));
-    // Keep a full history entry so we can check what was typed.
-    PCHistoryList.push("> " + PCLine + "\n" + JSON.stringify([...PCFinalStack].reverse()));
+    if (typeof PCFinalStack === "string") {
+      document.getElementById("output").value = PCFinalStack;
+      return;
+    }
 
-    document.getElementById("output").value = PCAllOutputs.join("\n");
+    let PCLineOutput = JSON.stringify([...PCFinalStack].reverse());
+    PCAllOutputs.push(PCLineOutput);
+    PCHistoryList.push("> " + PCLine + "\n" + PCLineOutput);
     PCDisplayHistory();
   }
 
-  // Refresh table after the run so assignments show up straight away.
+  document.getElementById("output").value = PCAllOutputs.join("\n");
   PCDisplaySymbolTable();
 }
 
 // Split by spaces for postfix tokens because each bit needs to be separate.
 function PCTokenizeInput(PCInput) {
-  return PCInput.trim().split(/\s+/);
+  let PCTrimmedInput = PCInput.trim();
+
+  if (
+    !/\s/.test(PCTrimmedInput) &&
+    /[+\-*/=^]/.test(PCTrimmedInput) &&
+    !/^(?:\d+(?:\.\d+)?|[A-Z]|pi|sqrt|sin|cos|tan|log|ln)$/i.test(PCTrimmedInput)
+  ) {
+    return ["__INVALID_POSTFIX__"];
+  }
+
+  return PCTrimmedInput.split(/\s+/);
 }
 
 // Variables are just A-Z and that keeps checking simple.
@@ -60,13 +70,26 @@ function PCGetValue(PCItem) {
 
   if (PCIsVariable(PCItem)) {
     if (PCSymbolTable[PCItem] === undefined) {
-      return "Error: Undefined variable " + PCItem;
+      return "Undefined variable";
     }
 
     return PCSymbolTable[PCItem];
   }
 
-  return "Error: Invalid value " + PCItem;
+  return "Invalid token";
+}
+
+// Round floating-point results so scientific mode shows stable values.
+function PCNormalizeNumber(PCValue) {
+  if (typeof PCValue !== "number" || !Number.isFinite(PCValue)) {
+    return PCValue;
+  }
+
+  return Number(PCValue.toFixed(5));
+}
+
+function PCFormatError(PCMessage) {
+  return PCMessage + "\n" + PCErrorHint;
 }
 
 // Main postfix evaluation loop where the stack logic happens.
@@ -75,9 +98,116 @@ async function PCAnimateExpression(PCTokens, PCTraceList) {
   let PCHadAssignment = false;
 
   for (let PCToken of PCTokens) {
+    if (PCToken.toLowerCase() === "pi") {
+      let PCValue = PCNormalizeNumber(Math.PI);
+      PCStack.push(PCValue);
+      PCTraceList.push("Read pi → PUSH " + PCValue);
+      PCUpdateTrace(PCTraceList);
+      PCDisplayStackVisual(PCStack, "push");
+      await PCSleep(PCAnimationSpeed);
+    }
 
-    // Numbers go straight on the stack with no extra work.
-    if (!isNaN(PCToken)) {
+    else if (
+      PCToken === "sqrt" ||
+      PCToken === "sin" ||
+      PCToken === "cos" ||
+      PCToken === "tan" ||
+      PCToken === "log" ||
+      PCToken === "ln"
+    ) {
+      if (PCStack.length < 1) {
+        return PCShowError("Not enough numbers", PCTraceList);
+      }
+
+      PCDisplayStackVisual(PCStack, "pop");
+      await PCSleep(PCAnimationSpeed);
+      let PCOperandToken = PCStack.pop();
+      let PCOperandValue = PCGetValue(PCOperandToken);
+
+      if (typeof PCOperandValue === "string") {
+        return PCShowError(PCOperandValue, PCTraceList);
+      }
+
+      let PCResult;
+
+      if (PCToken === "sqrt") {
+        if (PCOperandValue < 0) {
+          return PCShowError("Cannot square root a negative number", PCTraceList);
+        }
+
+        PCResult = Math.sqrt(PCOperandValue);
+      }
+      else if (PCToken === "sin") {
+        PCResult = Math.sin(PCOperandValue * Math.PI / 180);
+      }
+      else if (PCToken === "cos") {
+        PCResult = Math.cos(PCOperandValue * Math.PI / 180);
+      }
+      else if (PCToken === "tan") {
+        PCResult = Math.tan(PCOperandValue * Math.PI / 180);
+      }
+      else if (PCToken === "log") {
+        if (PCOperandValue <= 0) {
+          return PCShowError("Log value must be greater than zero", PCTraceList);
+        }
+
+        PCResult = Math.log10(PCOperandValue);
+      }
+      else if (PCToken === "ln") {
+        if (PCOperandValue <= 0) {
+          return PCShowError("Natural log value must be greater than zero", PCTraceList);
+        }
+
+        PCResult = Math.log(PCOperandValue);
+      }
+
+      PCResult = PCNormalizeNumber(PCResult);
+      PCStack.push(PCResult);
+      PCTraceList.push("Read " + PCToken + " → POP " + PCOperandValue + " → PUSH " + PCResult);
+      PCUpdateTrace(PCTraceList);
+      PCDisplayStackVisual(PCStack, "push", [PCOperandValue], PCToken + " " + PCOperandValue);
+      await PCSleep(PCOperationPause);
+    }
+
+    else if (PCToken === "^") {
+      if (PCStack.length < 2) {
+        return PCShowError("Not enough numbers", PCTraceList);
+      }
+
+      PCDisplayStackVisual(PCStack, "pop");
+      await PCSleep(PCAnimationSpeed);
+      let PCRightToken = PCStack.pop();
+
+      PCDisplayStackVisual(PCStack);
+      await PCSleep(PCAnimationSpeed);
+
+      PCDisplayStackVisual(PCStack, "pop");
+      await PCSleep(PCAnimationSpeed);
+      let PCLeftToken = PCStack.pop();
+
+      let PCRightValue = PCGetValue(PCRightToken);
+      let PCLeftValue = PCGetValue(PCLeftToken);
+
+      if (typeof PCLeftValue === "string") {
+        return PCShowError(PCLeftValue, PCTraceList);
+      }
+
+      if (typeof PCRightValue === "string") {
+        return PCShowError(PCRightValue, PCTraceList);
+      }
+
+      let PCResult = PCNormalizeNumber(Math.pow(PCLeftValue, PCRightValue));
+      PCStack.push(PCResult);
+      PCTraceList.push(
+        "Read ^ → POP " + PCRightValue + ", POP " + PCLeftValue + " → calculate " +
+        PCLeftValue + " ^ " + PCRightValue + " = " + PCResult + " → PUSH " + PCResult
+      );
+      PCUpdateTrace(PCTraceList);
+      PCDisplayStackVisual(PCStack, "push", [PCRightValue, PCLeftValue], PCLeftValue + " ^ " + PCRightValue);
+      await PCSleep(PCOperationPause);
+    }
+
+    else if (!isNaN(PCToken)) {
       PCStack.push(Number(PCToken));
       PCTraceList.push("Read " + PCToken + " → PUSH number");
       PCUpdateTrace(PCTraceList);
@@ -85,7 +215,6 @@ async function PCAnimateExpression(PCTokens, PCTraceList) {
       await PCSleep(PCAnimationSpeed);
     }
 
-    // Variables stay as labels for now and get resolved later.
     else if (PCIsVariable(PCToken)) {
       PCStack.push(PCToken);
       PCTraceList.push("Read " + PCToken + " → PUSH variable");
@@ -94,19 +223,15 @@ async function PCAnimateExpression(PCTokens, PCTraceList) {
       await PCSleep(PCAnimationSpeed);
     }
 
-    // Assignment needs value first then variable, same as postfix order.
     else if (PCToken === "=") {
-      // Need both parts before assign or there's nothing to save.
       if (PCStack.length < 2) {
-        return PCShowError("Error: Invalid assignment", PCTraceList);
+        return PCShowError("Invalid postfix expression", PCTraceList);
       }
 
-      // Pop value first because that's the last thing typed.
       PCDisplayStackVisual(PCStack, "pop");
       await PCSleep(300);
       let PCValueToken = PCStack.pop();
 
-      // Then pop variable name, which should be the left side.
       PCDisplayStackVisual(PCStack);
       await PCSleep(250);
 
@@ -114,23 +239,19 @@ async function PCAnimateExpression(PCTokens, PCTraceList) {
       await PCSleep(300);
       let PCVariableName = PCStack.pop();
 
-      // Left side has to be A-Z because that's our only variable format.
       if (!PCIsVariable(PCVariableName)) {
-        return PCShowError("Error: Left side must be variable A-Z", PCTraceList);
+        return PCShowError("Left side must be variable A-Z", PCTraceList);
       }
 
-      // Resolve the value before saving because it could be a number or variable.
       let PCValue = PCGetValue(PCValueToken);
 
-      if (typeof PCValue === "string" && PCValue.startsWith("Error")) {
+      if (typeof PCValue === "string") {
         return PCShowError(PCValue, PCTraceList);
       }
 
-      // Save into the symbol table so later lines can use it.
       PCSymbolTable[PCVariableName] = PCValue;
       PCHadAssignment = true;
 
-      // Show the assignment in trace so each step is easy to check.
       PCTraceList.push("Read = → ASSIGN " + PCVariableName + " = " + PCValue);
       PCUpdateTrace(PCTraceList);
       PCDisplaySymbolTable();
@@ -139,14 +260,11 @@ async function PCAnimateExpression(PCTokens, PCTraceList) {
       await PCSleep(PCAnimationSpeed);
     }
 
-    // Operators always use two stack values, so check stack size first.
     else if (PCToken === "+" || PCToken === "-" || PCToken === "*" || PCToken === "/") {
-      // Need left and right operands because less than that can't calculate.
       if (PCStack.length < 2) {
-        return PCShowError("Error: Not enough numbers", PCTraceList);
+        return PCShowError("Not enough numbers", PCTraceList);
       }
 
-      // Show what we are about to use so trace matches animation.
       PCTraceList.push(
         "Before " + PCToken + " → stack has TOP " +
         PCStack[PCStack.length - 1] + " and below it " + PCStack[PCStack.length - 2]
@@ -157,51 +275,48 @@ async function PCAnimateExpression(PCTokens, PCTraceList) {
 
       PCDisplayStackVisual(PCStack, "pop");
       await PCSleep(PCAnimationSpeed);
-      let PCBToken = PCStack.pop();
+      let PCRightToken = PCStack.pop();
 
       PCDisplayStackVisual(PCStack);
       await PCSleep(PCAnimationSpeed);
 
       PCDisplayStackVisual(PCStack, "pop");
       await PCSleep(PCAnimationSpeed);
-      let PCAToken = PCStack.pop();
+      let PCLeftToken = PCStack.pop();
 
-      // Convert labels into real numbers or the maths won't work.
-      let PCRightOperand = PCGetValue(PCBToken);
-      let PCLeftOperand = PCGetValue(PCAToken);
+      let PCRightOperand = PCGetValue(PCRightToken);
+      let PCLeftOperand = PCGetValue(PCLeftToken);
 
-      if (typeof PCLeftOperand === "string" && PCLeftOperand.startsWith("Error")) {
+      if (typeof PCLeftOperand === "string") {
         return PCShowError(PCLeftOperand, PCTraceList);
       }
 
-      if (typeof PCRightOperand === "string" && PCRightOperand.startsWith("Error")) {
+      if (typeof PCRightOperand === "string") {
         return PCShowError(PCRightOperand, PCTraceList);
       }
 
       let PCResult;
 
-      // Work out the final answer with a separate case per operator.
       if (PCToken === "+") {
         PCResult = PCLeftOperand + PCRightOperand;
-      } 
+      }
       else if (PCToken === "-") {
         PCResult = PCLeftOperand - PCRightOperand;
-      } 
+      }
       else if (PCToken === "*") {
         PCResult = PCLeftOperand * PCRightOperand;
-      } 
+      }
       else if (PCToken === "/") {
         if (PCRightOperand === 0) {
-          return PCShowError("Error: Cannot divide by zero", PCTraceList);
+          return PCShowError("Cannot divide by zero", PCTraceList);
         }
 
         PCResult = PCLeftOperand / PCRightOperand;
       }
 
-      // Put the answer back on stack so postfix evaluation can continue.
+      PCResult = PCNormalizeNumber(PCResult);
       PCStack.push(PCResult);
 
-      // Record the full calculation for the trace box and debugging.
       PCTraceList.push(
         "Read " + PCToken +
         " → POP " + PCRightOperand +
@@ -212,34 +327,34 @@ async function PCAnimateExpression(PCTokens, PCTraceList) {
       );
 
       PCUpdateTrace(PCTraceList);
-
       PCDisplayStackVisual(PCStack, "push", [PCRightOperand, PCLeftOperand], PCLeftOperand + " " + PCToken + " " + PCRightOperand);
       await PCSleep(PCOperationPause);
     }
 
     else {
-      return PCShowError("Error: Invalid token " + PCToken, PCTraceList);
+      if (PCToken === "__INVALID_POSTFIX__") {
+        return PCShowError("Invalid postfix expression", PCTraceList);
+      }
+
+      return PCShowError("Invalid token", PCTraceList);
     }
   }
 
-  // Assignment-only lines are valid with an empty stack.
   if (PCStack.length === 0 && PCHadAssignment) {
     return [];
   }
 
-  // A valid postfix expression should end with one final value.
   if (PCStack.length !== 1) {
-    return PCShowError("Error: Invalid postfix expression", PCTraceList);
+    return PCShowError("Invalid postfix expression", PCTraceList);
   }
 
-  // Resolve final variable token before returning the result.
   let PCFinalValue = PCGetValue(PCStack[0]);
 
-  if (typeof PCFinalValue === "string" && PCFinalValue.startsWith("Error")) {
+  if (typeof PCFinalValue === "string") {
     return PCShowError(PCFinalValue, PCTraceList);
   }
 
-  return [PCFinalValue];
+  return [PCNormalizeNumber(PCFinalValue)];
 }
 
 // Draw stack from top to bottom with newest item at the top.
@@ -320,9 +435,10 @@ function PCUpdateTrace(PCTraceList) {
 
 // Push errors into trace too so they don't get lost.
 function PCShowError(PCMessage, PCTraceList) {
-  PCTraceList.push(PCMessage);
+  let PCFormattedMessage = PCFormatError(PCMessage);
+  PCTraceList.push(PCFormattedMessage);
   PCUpdateTrace(PCTraceList);
-  return [PCMessage];
+  return PCFormattedMessage;
 }
 
 // Rebuild symbol table text by printing saved variables again.
@@ -406,3 +522,17 @@ function PCDeleteLast() {
 function PCSleep(PCMilliseconds) {
   return new Promise(PCResolve => setTimeout(PCResolve, PCMilliseconds));
 }
+
+function PCToggleScientificMode() {
+  let checkbox = document.getElementById("scientificMode");
+  let panel = document.getElementById("scientificPanel");
+
+  if (checkbox.checked) {
+    panel.classList.remove("hidden");
+  } else {
+    panel.classList.add("hidden");
+  }
+}
+
+// This makes sure the correct mode shows when the page first loads
+window.addEventListener("DOMContentLoaded", PCToggleScientificMode);

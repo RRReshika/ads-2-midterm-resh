@@ -43,32 +43,51 @@
         </div>
 
         <div class="keypad">
-          <button onclick="PCClearInput()">C</button>
-          <button onclick="PCAddToken('A')">A</button>
-          <button onclick="PCAddToken('B')">B</button>
-          <button class="operator" onclick="PCAddToken('/')">÷</button>
+          <button type="button" onclick="PCClearInput()">C</button>
+          <button type="button" onclick="PCAddToken('A')">A</button>
+          <button type="button" onclick="PCAddToken('B')">B</button>
+          <button type="button" class="operator" onclick="PCAddToken('/')">÷</button>
 
-          <button onclick="PCAddToken('7')">7</button>
-          <button onclick="PCAddToken('8')">8</button>
-          <button onclick="PCAddToken('9')">9</button>
-          <button class="operator" onclick="PCAddToken('*')">×</button>
+          <button type="button" onclick="PCAddToken('7')">7</button>
+          <button type="button" onclick="PCAddToken('8')">8</button>
+          <button type="button" onclick="PCAddToken('9')">9</button>
+          <button type="button" class="operator" onclick="PCAddToken('*')">×</button>
 
-          <button onclick="PCAddToken('4')">4</button>
-          <button onclick="PCAddToken('5')">5</button>
-          <button onclick="PCAddToken('6')">6</button>
-          <button class="operator" onclick="PCAddToken('-')">−</button>
+          <button type="button" onclick="PCAddToken('4')">4</button>
+          <button type="button" onclick="PCAddToken('5')">5</button>
+          <button type="button" onclick="PCAddToken('6')">6</button>
+          <button type="button" class="operator" onclick="PCAddToken('-')">−</button>
 
-          <button onclick="PCAddToken('1')">1</button>
-          <button onclick="PCAddToken('2')">2</button>
-          <button onclick="PCAddToken('3')">3</button>
-          <button class="operator" onclick="PCAddToken('+')">+</button>
+          <button type="button" onclick="PCAddToken('1')">1</button>
+          <button type="button" onclick="PCAddToken('2')">2</button>
+          <button type="button" onclick="PCAddToken('3')">3</button>
+          <button type="button" class="operator" onclick="PCAddToken('+')">+</button>
 
-          <button onclick="PCAddToken('0')">0</button>
-          <button onclick="PCAddToken('=')">=</button>
-          <button onclick="PCDeleteLast()">⌫</button>
-          <button class="run" onclick="PCDisplayInput()">RUN</button>
+          <button type="button" onclick="PCAddToken('0')">0</button>
+          <button type="button" onclick="PCAddToken('=')">=</button>
+          <button type="button" onclick="PCDeleteLast()">⌫</button>
+          <button type="button" class="run" onclick="PCDisplayInput()">RUN</button>
         </div>
 
+      <label class="pc-mode-toggle">
+  <input 
+    type="checkbox" 
+    id="scientificMode" 
+    onchange="PCToggleScientificMode()"
+  >
+  Scientific Mode
+</label>
+
+<div id="scientificPanel" class="pc-scientific-panel hidden">
+  <button type="button" onclick="PCAddToken('sqrt')">√</button>
+  <button type="button" onclick="PCAddToken('^')">xʸ</button>
+  <button type="button" onclick="PCAddToken('sin')">sin</button>
+  <button type="button" onclick="PCAddToken('cos')">cos</button>
+  <button type="button" onclick="PCAddToken('tan')">tan</button>
+  <button type="button" onclick="PCAddToken('log')">log</button>
+  <button type="button" onclick="PCAddToken('ln')">ln</button>
+  <button type="button" onclick="PCAddToken('pi')">π</button>   
+</div>
       </section>
 
 
@@ -82,7 +101,7 @@
   <div class="mini-card history-small">
     <div class="history-head">
       <h2>History</h2>
-      <button onclick="PCClearAll()">Clear</button>
+      <button type="button" onclick="PCClearAll()">Clear</button>
     </div>
     <textarea id="historyOutput" readonly></textarea>
   </div>
